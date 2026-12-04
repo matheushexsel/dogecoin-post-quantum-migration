@@ -1,6 +1,6 @@
 # Dogecoin Post-Quantum Migration Proposal
 
-**An independent, open proposal for making Dogecoin (DOGE) quantum-resistant: threat model, a hybrid post-quantum signature design, a phased migration plan, and a cost calculator.**
+**An independent, open proposal for making Dogecoin (DOGE) quantum-resistant, with a working reference implementation: hybrid ECDSA + post-quantum signatures, test vectors, a soft-fork simulator, an exposure scanner and a migration plan.**
 
 > **Status: unofficial community draft.** This repository is not affiliated with, endorsed by, or reviewed by the Dogecoin Foundation or the Dogecoin Core developers. It is a proposal for discussion. It was drafted with AI assistance and has not been audited by cryptographers. Nothing here is financial advice.
 
@@ -31,28 +31,53 @@ Read the full documents:
 
 - [Threat model: how quantum computers and AI-assisted cryptanalysis affect Dogecoin](docs/threat-model.md)
 - [Proposal: Pay-to-Quantum-Resistant-Hash (P2QH) for Dogecoin](docs/proposal-p2qh.md)
+- [Specification: exact formats and validation rules](docs/spec.md)
 - [Migration plan and timeline](docs/migration-plan.md)
 - [FAQ: is Dogecoin quantum safe?](docs/faq.md)
 - [Sources and confidence levels](docs/sources.md)
 
-## What it costs
+## The code
 
-Post-quantum signatures are large. The table is produced by [`tools/pq_tx_cost.py`](tools/pq_tx_cost.py) for a simple payment with one input and two outputs, a 1 MB block every minute, and a fee of 0.01 DOGE per kilobyte. The framing sizes for the new output type are assumptions documented in the script.
+The proposal is implemented as a Python reference, in the way Bitcoin improvement proposals ship reference code. It is for reviewing the rules, not for holding funds.
 
-| Spend type (1 input, 2 outputs) | PQ family | Tx size (bytes) | vs today | Max tx/s | Fee (DOGE) |
-|---|---|---:|---:|---:|---:|
-| ECDSA secp256k1 (today) | elliptic curve | 226 | 1.0x | 73.7 | 0.0023 |
-| Hybrid ECDSA + SLH-DSA-SHA2-128s | hash-based | 8,210 | 36.3x | 2.0 | 0.0821 |
-| Hybrid ECDSA + SLH-DSA-SHA2-128f | hash-based | 17,442 | 77.2x | 1.0 | 0.1744 |
-| Hybrid ECDSA + ML-DSA-44 | lattice | 4,054 | 17.9x | 4.1 | 0.0405 |
-| Hybrid ECDSA + ML-DSA-65 | lattice | 5,583 | 24.7x | 3.0 | 0.0558 |
-| Hybrid ECDSA + Falcon-512 (FN-DSA draft) | lattice | 1,885 | 8.3x | 8.8 | 0.0189 |
-
-The conservative hash-based option cuts on-chain capacity to about 2 transactions per second at today's block size. That trade-off, and the options for softening it, are discussed in the [proposal](docs/proposal-p2qh.md#capacity).
+| Path | What it is |
+|---|---|
+| [`p2qh/slhdsa.py`](p2qh/slhdsa.py) | SLH-DSA-SHA2-128s (FIPS 205) in pure Python. Its output is byte-identical to an independent implementation. |
+| [`p2qh/validate.py`](p2qh/validate.py) | The consensus rule for spending a P2QH output |
+| [`p2qh/leaf.py`](p2qh/leaf.py), [`p2qh/tx.py`](p2qh/tx.py) | Leaves, Merkle tree, address, transaction and attestation formats, signature digest |
+| [`p2qh/wallet.py`](p2qh/wallet.py) | Key derivation from one seed, signing |
+| [`p2qh/chain.py`](p2qh/chain.py) | Block validator that runs a non-upgraded node and an upgraded node side by side |
+| [`p2qh/exposure.py`](p2qh/exposure.py), [`tools/exposure_scan.py`](tools/exposure_scan.py) | Counts coins whose public key is already on-chain |
+| [`tests/`](tests) | 58 tests and published [test vectors](tests/vectors.json) |
+| [`docs/spec.md`](docs/spec.md) | Byte-level specification matching the code |
 
 ```bash
-python3 tools/pq_tx_cost.py
+pip install -e ".[test]"
 ```
+
+```bash
+python -m p2qh demo
+```
+
+```bash
+pytest -q
+```
+
+The demo migrates coins from a legacy address to a P2QH address, spends them with each algorithm, and shows a theft attempt being rejected by the upgraded node.
+
+What the code is not: it is not a patch to Dogecoin Core, it is not constant-time, and it has not been audited. The exposure scanner's logic is tested on constructed transactions; its RPC loop has not yet been run against a live node.
+
+## What it costs
+
+Post-quantum signatures are large. These sizes are measured by [`tools/pq_tx_cost.py`](tools/pq_tx_cost.py) on real signed transactions (one input, two outputs), with a fee of 0.01 DOGE per kilobyte and one block per minute.
+
+| Spend (1 input, 2 outputs) | Base bytes | Attestation bytes | Total | Fee (DOGE) | tx/s, no discount | tx/s, 75% discount |
+|---|---:|---:|---:|---:|---:|---:|
+| ECDSA P2PKH (today) | 225 | 0 | 225 | 0.0023 | 74.1 | 74.1 |
+| P2QH: ECDSA + SLH-DSA-SHA2-128s | 137 | 8,028 | 8,165 | 0.0816 | 2.0 | 7.8 |
+| P2QH: ECDSA + ML-DSA-44 | 137 | 3,876 | 4,013 | 0.0401 | 4.2 | 15.1 |
+
+"No discount" counts every byte against today's 1 MB block. "75% discount" counts signature data at a quarter, as SegWit does, which allows up to 4 MB of data per block. The choice is discussed in the [proposal](docs/proposal-p2qh.md#capacity).
 
 ## How to contribute
 

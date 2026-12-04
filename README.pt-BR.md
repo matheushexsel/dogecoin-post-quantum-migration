@@ -32,8 +32,22 @@ A Dogecoin protege todas as moedas com ECDSA na curva secp256k1, o tipo de cript
 - [Perguntas frequentes: a Dogecoin é segura contra computadores quânticos?](docs/faq.md)
 - [Fontes e níveis de confiança](docs/sources.md)
 
+## O código
+
+A proposta está implementada como referência em Python, com 58 testes e vetores de teste publicados. Serve para revisar as regras, não para guardar fundos.
+
+```bash
+pip install -e ".[test]"
+```
+
+```bash
+python -m p2qh demo
+```
+
+A demonstração migra moedas de um endereço antigo para um endereço P2QH, gasta com cada algoritmo e mostra uma tentativa de roubo sendo rejeitada. O código não é um patch do Dogecoin Core e não foi auditado. Detalhes no [README em inglês](README.md#the-code) e na [especificação](docs/spec.md).
+
 ## Quanto custa
 
-Um pagamento simples passa de cerca de 226 bytes para 8,2 kB com SLH-DSA-128s ou 4,1 kB com ML-DSA-44. Com blocos de 1 MB por minuto, isso significa cerca de 2 a 4 transações por segundo. A tabela completa está no [README em inglês](README.md#what-it-costs) e é gerada por `tools/pq_tx_cost.py`.
+Medido em transações reais assinadas: um pagamento simples passa de 225 bytes para 8.165 com SLH-DSA-128s ou 4.013 com ML-DSA-44. Sem desconto para os dados de assinatura, isso dá cerca de 2 a 4 transações por segundo; com o desconto de 75% usado pelo SegWit, cerca de 8 a 15. A tabela completa está no [README em inglês](README.md#what-it-costs).
 
 Palavras-chave: Dogecoin resistente a computação quântica, criptografia pós-quântica Dogecoin, DOGE computador quântico, Dogecoin é segura, alerta NSA criptografia 2026.

@@ -8,7 +8,7 @@ Dates are relative because activation depends on review and community consensus.
 |---|---|
 | Never reuse addresses; sweep reused addresses to fresh ones | Wallets, exchanges, pools |
 | Stop creating pay-to-public-key outputs, including in coinbase transactions | Miners, pools |
-| Publish an exposure report: how many DOGE sit in outputs with a visible public key | Researchers, block explorers |
+| Publish an exposure report: how many DOGE sit in outputs with a visible public key (`tools/exposure_scan.py` is a starting point) | Researchers, block explorers |
 | Publish this proposal as a draft for the Dogecoin community's improvement process and collect review | Authors, core developers |
 | Keep the libdogecoin commitment experiment going, and add a hash-based scheme alongside the lattice ones | libdogecoin contributors |
 | Move wallet-to-server and exchange API connections to hybrid post-quantum TLS | Infrastructure operators |
