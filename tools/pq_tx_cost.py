@@ -1,67 +1,62 @@
 #!/usr/bin/env python3
-"""Estimate the on-chain cost of post-quantum signatures on Dogecoin.
+"""Measure the on-chain cost of P2QH spends on Dogecoin.
 
-Compares today's ECDSA P2PKH spend with the hybrid (ECDSA + post-quantum)
-spend sketched in docs/proposal-p2qh.md. All figures are estimates derived
-from the published key/signature sizes in FIPS 204, FIPS 205 and the Falcon
-specification; the framing constants are assumptions listed below.
+Builds and signs real transactions with the reference implementation (one
+input, two outputs) and reports their size, the fee at the recommended rate
+and the resulting capacity under two block size policies:
+
+* no discount: base bytes + attestation bytes <= 1,000,000 (the provisional
+  rule in p2qh/chain.py);
+* 75% discount: 4 x base bytes + attestation bytes <= 4,000,000 (the rule
+  SegWit uses for witness data).
 
 Usage: python3 tools/pq_tx_cost.py [--markdown]
 """
+import os
 import sys
 
-# Dogecoin parameters
-BLOCK_BYTES = 1_000_000      # maximum block size
-BLOCK_SECONDS = 60           # target block interval
-FEE_PER_KB = 0.01            # DOGE per 1000 bytes (recommended relay fee)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# Transaction framing (bytes)
-TX_OVERHEAD = 10             # version, input/output counts, locktime
-IN_BASE = 41                 # outpoint 36 + scriptSig length 1 + sequence 4
-OUT_P2PKH = 34
-OUT_P2QH = 43                # value 8 + length 1 + version 1 + push 1 + 32-byte root
-ECDSA_SIG, ECDSA_PK = 72, 33
-# Assumed P2QH attestation framing: leaf script (~40), one 32-byte Merkle
-# sibling (two-leaf tree), length prefixes (~8).
-P2QH_FRAMING = 40 + 32 + 8
+from p2qh.leaf import ALG_ECDSA_ML_DSA_44, ALG_ECDSA_SLH_DSA_128S  # noqa: E402
+from p2qh.tx import Tx, TxIn, TxOut  # noqa: E402
+from p2qh.wallet import LegacyKey, P2QHKey  # noqa: E402
 
-# (name, family, public key bytes, signature bytes)
-SCHEMES = [
-    ("SLH-DSA-SHA2-128s", "hash-based", 32, 7856),
-    ("SLH-DSA-SHA2-128f", "hash-based", 32, 17088),
-    ("ML-DSA-44", "lattice", 1312, 2420),
-    ("ML-DSA-65", "lattice", 1952, 3309),
-    ("Falcon-512 (FN-DSA draft)", "lattice", 897, 666),
-]
+BLOCK_SECONDS = 60
+FEE_PER_KB = 0.01  # DOGE per 1000 bytes
+SEED = bytes(32)
 
 
-def tx_size(inputs, outputs, in_size, out_size):
-    return TX_OVERHEAD + inputs * in_size + outputs * out_size
+def measure():
+    legacy, key = LegacyKey.from_seed(SEED), P2QHKey.from_seed(SEED)
+    rows = []
 
+    tx = Tx(vin=[TxIn(b"\x01" * 32, 0)], vout=[TxOut(1, legacy.script_pubkey())] * 2)
+    tx.vin[0].script_sig = legacy.sign_input(tx, 0)
+    rows.append(("ECDSA P2PKH (today)", tx.base_size(), 0))
 
-def rows():
-    legacy_in = IN_BASE + 1 + ECDSA_SIG + 1 + ECDSA_PK
-    out = [("ECDSA secp256k1 (today)", "elliptic curve", tx_size(1, 2, legacy_in, OUT_P2PKH))]
-    for name, family, pk, sig in SCHEMES:
-        hybrid_in = IN_BASE + ECDSA_SIG + ECDSA_PK + pk + sig + P2QH_FRAMING
-        out.append((f"Hybrid ECDSA + {name}", family, tx_size(1, 2, hybrid_in, OUT_P2QH)))
-    return out
+    for label, alg in (("P2QH: ECDSA + SLH-DSA-SHA2-128s", ALG_ECDSA_SLH_DSA_128S),
+                       ("P2QH: ECDSA + ML-DSA-44", ALG_ECDSA_ML_DSA_44)):
+        prevout = TxOut(3, key.script_pubkey())
+        tx = Tx(vin=[TxIn(b"\x01" * 32, 0)], vout=[TxOut(1, key.script_pubkey())] * 2)
+        tx.attestations = [key.sign_input(tx, 0, [prevout], alg)]
+        rows.append((label, tx.base_size(), tx.attestation_size()))
+    return rows
 
 
 def main():
-    md = "--markdown" in sys.argv
-    base = None
-    if md:
-        print("| Spend type (1 input, 2 outputs) | PQ family | Tx size (bytes) | vs today | Max tx/s | Fee (DOGE) |")
-        print("|---|---|---:|---:|---:|---:|")
-    for name, family, size in rows():
-        base = base or size
-        tps = BLOCK_BYTES / size / BLOCK_SECONDS
-        fee = size / 1000 * FEE_PER_KB
-        if md:
-            print(f"| {name} | {family} | {size:,} | {size / base:.1f}x | {tps:.1f} | {fee:.4f} |")
+    markdown = "--markdown" in sys.argv
+    if markdown:
+        print("| Spend (1 input, 2 outputs) | Base bytes | Attestation bytes | Total | Fee (DOGE) | tx/s, no discount | tx/s, 75% discount |")
+        print("|---|---:|---:|---:|---:|---:|---:|")
+    for label, base, att in measure():
+        total = base + att
+        fee = total / 1000 * FEE_PER_KB
+        plain = 1_000_000 / total / BLOCK_SECONDS
+        discounted = 4_000_000 / (4 * base + att) / BLOCK_SECONDS
+        if markdown:
+            print(f"| {label} | {base:,} | {att:,} | {total:,} | {fee:.4f} | {plain:.1f} | {discounted:.1f} |")
         else:
-            print(f"{name:42s} {family:15s} {size:7,d} B  {size / base:5.1f}x  {tps:6.1f} tx/s  {fee:.4f} DOGE")
+            print(f"{label:34s} base {base:4d}  att {att:5d}  total {total:5d}  fee {fee:.4f}  {plain:5.1f} / {discounted:5.1f} tx/s")
 
 
 if __name__ == "__main__":

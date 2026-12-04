@@ -34,7 +34,7 @@ This proposal suggests SLH-DSA (hash-based) as the default and ML-DSA (lattice-b
 
 ## Will post-quantum Dogecoin transactions cost more?
 
-Yes. A simple payment grows from about 226 bytes to between 2 and 8 kilobytes depending on the algorithm, and the fee grows with size unless the community discounts signature data. See the table in the [README](../README.md).
+Yes. A simple payment grows from about 225 bytes to between 4 and 8 kilobytes depending on the algorithm, and the fee grows with size unless the community discounts signature data. See the table in the [README](../README.md).
 
 ## Is mining affected?
 

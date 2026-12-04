@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p2qh"
+version = "0.1.0"
+description = "Reference implementation of the P2QH post-quantum output proposal for Dogecoin"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["cryptography>=50"]
+
+[project.optional-dependencies]
+fast = ["slh-dsa>=0.2.5"]
+test = ["pytest>=8", "slh-dsa>=0.2.5"]
+
+[tool.setuptools]
+packages = ["p2qh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

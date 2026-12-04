@@ -1,6 +1,6 @@
 # Proposal: Pay-to-Quantum-Resistant-Hash (P2QH) for Dogecoin
 
-Draft 0.1, December 2026. Unofficial. For discussion.
+Draft 0.1, December 2026. Unofficial. For discussion. Exact formats: [specification](spec.md).
 
 ## Summary
 
@@ -60,11 +60,11 @@ SLH-DSA's security depends only on the properties of SHA-256, which Dogecoin alr
 
 ## Capacity
 
-Run `python3 tools/pq_tx_cost.py`. A simple hybrid payment is about 8.2 kB with SLH-DSA-128s and 4.1 kB with ML-DSA-44, against 226 bytes today. At a 1 MB block per minute, that is roughly 2 and 4 transactions per second.
+Run `python3 tools/pq_tx_cost.py`. A simple hybrid payment measures 8,165 bytes with SLH-DSA-128s and 4,013 bytes with ML-DSA-44, against 225 bytes today. If every byte counts against a 1 MB block per minute, that is roughly 2 and 4 transactions per second.
 
 Options, to be decided by the community:
 
-- **Discount attestation bytes** in the block size and fee calculation, as SegWit does for witness data. A factor of 4 restores about 8 to 16 transactions per second and raises worst-case block data to about 4 MB per minute.
+- **Discount attestation bytes** in the block size and fee calculation, as SegWit does for witness data. A factor of 4 gives about 8 to 15 transactions per second and raises worst-case block data to about 4 MB per minute.
 - **Signature aggregation.** A block-level proof that all post-quantum signatures are valid could replace the individual signatures. This is research, not ready for a first deployment.
 - **Accept lower base-layer throughput** and rely on batching by exchanges and payment processors.
 
@@ -86,4 +86,4 @@ Verification time also matters with one-minute blocks. SLH-DSA verification is f
 
 ## What this draft is not
 
-It is not a specification that can be implemented yet. It has no test vectors, no reference implementation and no security proof. Its purpose is to give reviewers something concrete to disagree with.
+It is the rationale. The exact rules are in the [specification](spec.md), with a Python reference implementation and test vectors in this repository. There is no patch for Dogecoin Core, no security proof and no audit yet.
