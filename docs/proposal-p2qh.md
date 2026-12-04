@@ -17,16 +17,16 @@ Bitcoin's BIP-360 cannot be ported as is, because it relies on SegWit and Tapscr
 ### Output
 
 ```
-scriptPubKey: OP_PQ <32-byte Merkle root>
+scriptPubKey: OP_2 <32-byte Merkle root>
 ```
 
-`OP_PQ` is a currently unused opcode that old nodes treat as making the output spendable by anyone, the same technique SegWit used. Upgraded nodes enforce the rules below. The address uses a new prefix so wallets that do not understand it refuse to send, instead of sending to something they cannot later validate.
+This is the version-plus-program pattern SegWit introduced: a small-number opcode followed by a single data push. Nodes that have not upgraded see a script that leaves a non-zero value on the stack, so they treat the output as spendable by anyone and keep following the chain. Upgraded nodes enforce the rules below. Dogecoin has not assigned this pattern to anything, so it is free to use. The address uses a new prefix so wallets that do not understand it refuse to send to it.
 
 Only a hash is published in the output. No public key of any kind appears on-chain until the coin is spent.
 
 ### Attestation
 
-Post-quantum signatures exceed Dogecoin's 520-byte limit on script data elements, so they cannot sit in `scriptSig`. Each P2QH input carries an **attestation** stored outside the legacy transaction serialisation and committed to by a hash in the coinbase transaction. Old nodes never see it; new nodes require it. This is the same structure as SegWit's witness, without the transaction malleability changes for legacy inputs.
+Post-quantum signatures exceed Dogecoin's 520-byte limit on script data elements, so they cannot sit in `scriptSig`. Each P2QH input carries an **attestation** stored outside the legacy transaction serialisation and committed to by a hash in the coinbase transaction. Old nodes never see it; new nodes require it. This is the same structure as SegWit's witness.
 
 An attestation contains:
 
@@ -78,7 +78,7 @@ Verification time also matters with one-minute blocks. SLH-DSA verification is f
 
 ## Open questions
 
-1. Which unused opcode, address prefix and activation mechanism to use.
+1. Which version number, address prefix and activation mechanism to use.
 2. The exact discount for attestation data, if any.
 3. Whether `0x01` should use the "s" (small) or "f" (fast signing) parameter set, given hardware wallet signing time.
 4. Multisignature: a threshold of post-quantum signatures multiplies the size. Tree leaves per signer subset may be a workable alternative.

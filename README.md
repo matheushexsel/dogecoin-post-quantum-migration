@@ -18,7 +18,7 @@ Dogecoin secures every coin with ECDSA over the secp256k1 elliptic curve, the fa
 | The prototype does not protect funds | The 2026 mainnet experiment attaches a post-quantum proof to a transaction through `OP_RETURN`. Consensus still accepts a plain ECDSA signature, so a forged ECDSA signature still spends the coins. |
 | The prototype leans on lattice schemes | Falcon-512 and Dilithium2 are lattice-based. Reports say part of the new AI-assisted research concerns the mathematics behind lattice cryptography. No practical attack on the NIST standards has been shown, but a single-family bet is now harder to justify. |
 | Bitcoin's design cannot be copied directly | BIP-360 builds on SegWit and Taproot. Dogecoin has activated neither, so it needs its own design. |
-| Small core team, large value at stake | A top-ten asset by market value maintained by a handful of volunteers benefits from concrete, reviewable drafts. |
+| Small core team, large value at stake | One of the largest cryptocurrencies by market value, maintained by a handful of volunteers benefits from concrete, reviewable drafts. |
 
 ## What is proposed
 
